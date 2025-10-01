@@ -1,0 +1,2123 @@
+"use client"
+
+import { useState } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { AnalysisResults } from "./analysis-results"
+import { ConstructionResults } from "./construction-results"
+import { Plus, Trash2 } from "lucide-react"
+
+interface ApartmentUnit {
+  id: string
+  typeName: string
+  exclusiveArea: number
+  salesArea: number
+  units: number
+  pricePerUnit: number
+  pricePerPyeong: number
+  balconyExpansion: boolean
+}
+
+interface CommercialUnit {
+  id: string
+  location: string
+  exclusiveArea: number
+  commonArea: number
+  price: number
+  pricePerPyeong: number
+}
+
+interface OfficetelUnit {
+  id: string
+  typeName: string
+  exclusiveArea: number
+  contractArea: number
+  units: number
+  pricePerUnit: number
+  pricePerPyeong: number
+}
+
+interface ResidenceUnit {
+  id: string
+  typeName: string
+  exclusiveArea: number
+  contractArea: number
+  units: number
+  pricePerUnit: number
+  pricePerPyeong: number
+}
+
+interface SalesData {
+  apartments: ApartmentUnit[]
+  commercials: CommercialUnit[]
+  officetels: OfficetelUnit[]
+  residences: ResidenceUnit[]
+}
+
+interface AnalysisData {
+  purchasePrice: number
+  monthlyRent: number
+  maintenanceCost: number
+  propertyTax: number
+  loanAmount: number
+  interestRate: number
+}
+
+interface ConstructionData {
+  projectName: string // Added project name field
+  sido: string
+  sigungu: string
+  eupmyeon: string
+  dong: string
+  jibun: string
+  bunji: string
+  isSan: boolean
+  landArea: number
+  buildingArea: number
+  aboveGroundArea: number
+  undergroundArea: number
+  grossFloorArea: number // Changed to totalFloorArea
+  buildingScale: string
+  buildingStructure: string
+  zoning: string
+  mainUse: string
+  officialLandPrice2025: number
+  officialLandPrice2024: number
+  officialLandPrice2023: number
+  officialLandPrice2022: number
+  transactionPrice2025: number
+  transactionPrice2024: number
+  transactionPrice2023: number
+  transactionPrice2022: number
+  landPurchaseCost: number
+  constructionCost: number
+  designCost: number
+  supervisionCost: number
+  acquisitionTax: number
+  registrationTax: number
+  localEducationTax: number
+  propertyTax: number
+  comprehensiveRealEstateTax: number
+  otherTaxes: number
+  financingCost: number
+  otherCosts: number
+  expectedSalesPrice: number
+  apartments: ApartmentUnit[]
+  commercial: CommercialUnit[]
+  officetel: OfficetelUnit[]
+  residenceHotel: ResidenceUnit[]
+  buildingCoverageRatio?: number
+  floorAreaRatio?: number
+  undergroundFloors?: number // Removed, replaced by floors
+  aboveGroundFloors?: number // Removed, replaced by floors
+  floors?: number // Added floors field
+  loanAmount?: number
+  interestRate?: number
+  projectMonths?: number
+  totalFloorArea?: number // Renamed from grossFloorArea
+}
+
+interface CapRateData {
+  propertyValue: number
+  annualRentalIncome: number
+  vacancyRate: number
+  managementCost: number
+  repairCost: number
+  insuranceCost: number
+  otherOperatingCosts: number
+}
+
+const SIDO_LIST = [
+  "서울특별시",
+  "부산광역시",
+  "대구광역시",
+  "인천광역시",
+  "광주광역시",
+  "대전광역시",
+  "울산광역시",
+  "세종특별자치시",
+  "경기도",
+  "강원특별자치도",
+  "충청북도",
+  "충청남도",
+  "전북특별자치도",
+  "전라남도",
+  "경상북도",
+  "경상남도",
+  "제주특별자치도",
+]
+
+const SIGUNGU_DATA: Record<string, string[]> = {
+  서울특별시: [
+    "강남구",
+    "강동구",
+    "강북구",
+    "강서구",
+    "관악구",
+    "광진구",
+    "구로구",
+    "금천구",
+    "노원구",
+    "도봉구",
+    "동대문구",
+    "동작구",
+    "마포구",
+    "서대문구",
+    "서초구",
+    "성동구",
+    "성북구",
+    "송파구",
+    "양천구",
+    "영등포구",
+    "용산구",
+    "은평구",
+    "종로구",
+    "중구",
+    "중랑구",
+  ],
+  경기도: [
+    "수원시",
+    "성남시",
+    "고양시",
+    "용인시",
+    "부천시",
+    "안산시",
+    "안양시",
+    "남양주시",
+    "화성시",
+    "평택시",
+    "의정부시",
+    "시흥시",
+    "파주시",
+    "김포시",
+    "광명시",
+    "광주시",
+    "군포시",
+    "하남시",
+    "오산시",
+    "양주시",
+    "이천시",
+    "구리시",
+    "안성시",
+    "포천시",
+    "의왕시",
+    "양평군",
+    "여주시",
+    "동두천시",
+    "과천시",
+    "가평군",
+    "연천군",
+  ],
+  부산광역시: [
+    "중구",
+    "서구",
+    "동구",
+    "영도구",
+    "부산진구",
+    "동래구",
+    "남구",
+    "북구",
+    "해운대구",
+    "사하구",
+    "금정구",
+    "강서구",
+    "연제구",
+    "수영구",
+    "사상구",
+    "기장군",
+  ],
+  인천광역시: ["중구", "동구", "미추홀구", "연수구", "남동구", "부평구", "계양구", "서구", "강화군", "옹진군"],
+}
+
+const EUPMYEON_DATA: Record<string, Record<string, string[]>> = {
+  경기도: {
+    수원시: [],
+    성남시: [],
+    용인시: [],
+    고양시: [],
+    안양시: [],
+    부천시: [],
+    안산시: [],
+    남양주시: ["와부읍", "진접읍", "화도읍", "진건읍", "오남읍"],
+    화성시: ["향남읍", "남양읍", "우정읍", "봉담읍", "장안면", "송산면", "마도면", "팔탄면", "비봉면", "매송면"],
+    평택시: ["안중읍", "포승읍", "청북읍"],
+    파주시: ["파주읍", "법원읍", "조리읍", "문산읍", "월롱면", "탄현면"],
+    김포시: ["고촌읍", "양촌읍", "통진읍", "하성면"],
+    광주시: ["오포읍", "초월읍", "곤지암읍", "퇴촌면", "도척면", "남종면"],
+    이천시: ["장호원읍", "부발읍", "신둔면", "백사면"],
+    안성시: [
+      "공도읍",
+      "보개면",
+      "금광면",
+      "서운면",
+      "미양면",
+      "대덕면",
+      "양성면",
+      "원곡면",
+      "일죽면",
+      "죽산면",
+      "삼죽면",
+    ],
+    양주시: ["은현면", "백석읍", "광적면"],
+  },
+}
+
+const DONG_DATA: Record<string, Record<string, string[]>> = {
+  서울특별시: {
+    강남구: [
+      "신사동",
+      "논현동",
+      "압구정동",
+      "청담동",
+      "삼성동",
+      "대치동",
+      "역삼동",
+      "도곡동",
+      "개포동",
+      "일원동",
+      "수서동",
+    ],
+    서초구: ["서초동", "잠원동", "반포동", "방배동", "양재동", "내곡동"],
+    송파구: ["잠실동", "신천동", "풍납동", "송파동", "석촌동", "삼전동", "가락동", "문정동", "장지동", "마천동"],
+    강동구: ["명일동", "고덕동", "상일동", "길동", "둔촌동", "암사동", "성내동", "천호동"],
+    강서구: ["염창동", "등촌동", "화곡동", "가양동", "마곡동", "내발산동", "외발산동", "공항동", "방화동"],
+    관악구: ["봉천동", "신림동", "남현동"],
+    광진구: ["중곡동", "능동", "구의동", "광장동", "자양동", "화양동"],
+    구로구: ["신도림동", "구로동", "가리봉동", "고척동", "개봉동", "오류동", "궁동", "온수동", "천왕동", "항동"],
+    금천구: ["가산동", "독산동", "시흥동"],
+    노원구: ["월계동", "공릉동", "하계동", "상계동", "중계동"],
+    도봉구: ["쌍문동", "방학동", "창동", "도봉동"],
+    동대문구: ["용두동", "제기동", "전농동", "답십리동", "장안동", "청량리동", "회기동", "휘경동", "이문동"],
+    동작구: ["노량진동", "상도동", "흑석동", "사당동", "대방동", "신대방동"],
+    마포구: [
+      "공덕동",
+      "아현동",
+      "도화동",
+      "용강동",
+      "대흥동",
+      "염리동",
+      "신수동",
+      "서강동",
+      "서교동",
+      "합정동",
+      "망원동",
+      "연남동",
+      "성산동",
+      "상암동",
+    ],
+    서대문구: ["충정로", "천연동", "북아현동", "신촌동", "연희동", "홍제동", "홍은동", "남가좌동", "북가좌동"],
+    성동구: ["왕십리도선동", "마장동", "사근동", "행당동", "응봉동", "금호동", "옥수동", "성수동", "송정동", "용답동"],
+    성북구: [
+      "성북동",
+      "삼선동",
+      "동선동",
+      "돈암동",
+      "안암동",
+      "보문동",
+      "정릉동",
+      "길음동",
+      "종암동",
+      "월곡동",
+      "장위동",
+      "석관동",
+    ],
+    양천구: ["신정동", "목동", "신월동"],
+    영등포구: ["영등포동", "여의도동", "당산동", "도림동", "문래동", "양평동", "신길동", "대림동"],
+    용산구: [
+      "후암동",
+      "용산동",
+      "남영동",
+      "청파동",
+      "원효로",
+      "효창동",
+      "용문동",
+      "한강로동",
+      "이촌동",
+      "이태원동",
+      "한남동",
+      "서빙고동",
+      "보광동",
+    ],
+    은평구: [
+      "수색동",
+      "녹번동",
+      "불광동",
+      "갈현동",
+      "구산동",
+      "대조동",
+      "응암동",
+      "역촌동",
+      "신사동",
+      "증산동",
+      "진관동",
+    ],
+    종로구: [
+      "청운효자동",
+      "사직동",
+      "삼청동",
+      "부암동",
+      "평창동",
+      "무악동",
+      "교남동",
+      "가회동",
+      "종로",
+      "이화동",
+      "혜화동",
+      "창신동",
+      "숭인동",
+    ],
+    중구: [
+      "소공동",
+      "회현동",
+      "명동",
+      "필동",
+      "장충동",
+      "광희동",
+      "을지로동",
+      "신당동",
+      "다산동",
+      "약수동",
+      "청구동",
+      "동화동",
+      "황학동",
+      "중림동",
+    ],
+    중랑구: ["면목동", "상봉동", "중화동", "묵동", "망우동", "신내동"],
+  },
+  경기도: {
+    수원시: ["장안구", "권선구", "팔달구", "영통구"],
+    성남시: ["수정구", "중원구", "분당구"],
+    용인시: ["처인구", "기흥구", "수지구"],
+    고양시: ["덕양구", "일산동구", "일산서구"],
+    안양시: ["만안구", "동안구"],
+    부천시: ["원미구", "소사구", "오정구"],
+    안산시: ["상록구", "단원구"],
+    남양주시: ["별내동", "다산동", "지금동", "평내동", "호평동", "금곡동", "양정동", "이패동"],
+    화성시: ["동탄동", "병점동", "반월동"],
+    평택시: ["평택동", "송탄동", "서정동", "지산동"],
+    의정부시: ["의정부동", "호원동", "장암동", "신곡동", "자금동", "가능동", "녹양동"],
+    시흥시: ["대야동", "정왕동", "은행동", "신천동", "과림동"],
+    파주시: ["교하동", "운정동"],
+    김포시: ["김포동", "사우동", "풍무동", "장기동"],
+    광명시: ["광명동", "철산동", "하안동"],
+    광주시: ["경안동", "송정동"],
+    군포시: ["군포동", "산본동", "금정동", "당동", "당정동"],
+    하남시: ["신장동", "덕풍동", "풍산동", "창우동", "감일동", "감북동", "초이동", "상산곡동", "하산곡동"],
+    오산시: ["오산동", "원동", "세교동", "초평동", "갈곶동"],
+    양주시: ["양주동", "회천동", "옥정동", "고읍동", "남방동"],
+    이천시: ["이천동", "중리동", "증포동", "관고동"],
+    구리시: ["갈매동", "인창동", "교문동", "수택동", "아천동"],
+    안성시: ["안성동"],
+  },
+  부산광역시: {
+    중구: ["중앙동", "동광동", "대청동", "보수동", "부평동", "광복동", "남포동", "영주동"],
+    서구: ["동대신동", "서대신동", "부민동", "아미동", "초장동", "충무동", "남부민동", "암남동"],
+    동구: ["초량동", "수정동", "좌천동", "범일동", "범천동"],
+    영도구: ["남항동", "영선동", "신선동", "봉래동", "청학동", "동삼동"],
+    부산진구: ["부전동", "연지동", "초읍동", "양정동", "전포동", "부암동", "당감동", "가야동", "개금동", "범천동"],
+    동래구: ["수안동", "명륜동", "온천동", "사직동", "안락동", "명장동"],
+    남구: ["대연동", "용호동", "용당동", "감만동", "우암동", "문현동"],
+    북구: ["구포동", "금곡동", "화명동", "덕천동", "만덕동"],
+    해운대구: ["우동", "중동", "좌동", "송정동", "반여동", "반송동", "재송동"],
+    사하구: ["괴정동", "당리동", "하단동", "신평동", "장림동", "다대동"],
+    금정구: ["금사동", "구서동", "서동", "청룡동", "회동동", "남산동", "장전동"],
+    강서구: ["대저동", "강동동", "명지동", "녹산동", "가락동", "천가동"],
+    연제구: ["거제동", "연산동"],
+    수영구: ["남천동", "수영동", "망미동", "광안동", "민락동"],
+    사상구: ["삼락동", "모라동", "덕포동", "괘법동", "감전동", "주례동", "학장동", "엄궁동"],
+  },
+  인천광역시: {
+    중구: [
+      "신흥동",
+      "선린동",
+      "신생동",
+      "북성동",
+      "송월동",
+      "율목동",
+      "해안동",
+      "중산동",
+      "내동",
+      "신포동",
+      "답동",
+      "연안동",
+      "관동",
+      "경동",
+      "덕교동",
+      "인현동",
+      "용동",
+      "영종동",
+      "운서동",
+    ],
+    동구: ["만석동", "화수동", "송현동", "화평동", "창영동", "금곡동"],
+    미추홀구: ["숭의동", "용현동", "학익동", "도화동", "주안동", "관교동", "문학동"],
+    연수구: ["옥련동", "선학동", "연수동", "청학동", "동춘동", "송도동"],
+    남동구: ["구월동", "간석동", "만수동", "장수동", "서창동", "운연동", "남촌동", "수산동", "도림동", "논현동"],
+    부평구: ["부평동", "산곡동", "청천동", "갈산동", "삼산동", "부개동", "일신동"],
+    계양구: ["계산동", "작전동", "효성동", "서운동", "임학동", "동양동", "귤현동", "병방동", "용종동", "박촌동"],
+    서구: ["가좌동", "석남동", "검암동", "경서동", "공촌동", "연희동", "심곡동", "가정동", "신현동", "원창동"],
+  },
+}
+
+const PYEONG_TO_SQM = 3.3058
+const sqmToPyeong = (sqm: number) => sqm / PYEONG_TO_SQM
+
+export function AnalysisForm() {
+  const [formData, setFormData] = useState<AnalysisData>({
+    purchasePrice: 0,
+    monthlyRent: 0,
+    maintenanceCost: 0,
+    propertyTax: 0,
+    loanAmount: 0,
+    interestRate: 0,
+  })
+
+  const [constructionData, setConstructionData] = useState<ConstructionData>({
+    projectName: "", // Initialize project name
+    sido: "",
+    sigungu: "",
+    eupmyeon: "",
+    dong: "",
+    jibun: "",
+    bunji: "",
+    isSan: false,
+    landArea: 0,
+    buildingArea: 0,
+    aboveGroundArea: 0,
+    undergroundArea: 0,
+    grossFloorArea: 0, // This field is now totalFloorArea
+    buildingScale: "",
+    buildingStructure: "",
+    zoning: "",
+    mainUse: "",
+    officialLandPrice2025: 0,
+    officialLandPrice2024: 0,
+    officialLandPrice2023: 0,
+    officialLandPrice2022: 0,
+    transactionPrice2025: 0,
+    transactionPrice2024: 0,
+    transactionPrice2023: 0,
+    transactionPrice2022: 0,
+    landPurchaseCost: 0,
+    constructionCost: 0,
+    designCost: 0,
+    supervisionCost: 0,
+    acquisitionTax: 0,
+    registrationTax: 0,
+    localEducationTax: 0,
+    propertyTax: 0,
+    comprehensiveRealEstateTax: 0,
+    otherTaxes: 0,
+    financingCost: 0,
+    otherCosts: 0,
+    expectedSalesPrice: 0,
+    apartments: [],
+    commercial: [],
+    officetel: [],
+    residenceHotel: [],
+    buildingCoverageRatio: 0,
+    floorAreaRatio: 0,
+    undergroundFloors: 0, // Removed
+    aboveGroundFloors: 0, // Removed
+    floors: 0, // Added
+    loanAmount: 0,
+    interestRate: 0,
+    projectMonths: 0,
+    totalFloorArea: 0, // Renamed from grossFloorArea
+  })
+
+  const [capRateData, setCapRateData] = useState<CapRateData>({
+    propertyValue: 0,
+    annualRentalIncome: 0,
+    vacancyRate: 0,
+    managementCost: 0,
+    repairCost: 0,
+    insuranceCost: 0,
+    otherOperatingCosts: 0,
+  })
+
+  const [salesData, setSalesData] = useState<SalesData>({
+    apartments: [],
+    commercials: [],
+    officetels: [],
+    residences: [],
+  })
+
+  const [results, setResults] = useState<any>(null)
+  const [constructionResults, setConstructionResults] = useState<any>(null)
+  const [capRateResults, setCapRateResults] = useState<any>(null) // Added cap rate results state
+
+  const handleInputChange = (field: keyof AnalysisData, value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: Number.parseFloat(value) || 0,
+    }))
+  }
+
+  const handleCapRateChange = (field: keyof CapRateData, value: string) => {
+    setCapRateData((prev) => ({
+      ...prev,
+      [field]: Number.parseFloat(value) || 0,
+    }))
+  }
+
+  const calculateTaxesFromOfficialPrice = (officialPrice: number, landPrice: number) => {
+    const acquisitionTax = landPrice * 0.046
+    const registrationTax = landPrice * 0.008
+    const educationTax = registrationTax * 0.2
+    const propertyTax = officialPrice * 0.7 * 0.003
+    const comprehensiveTax = officialPrice > 500000000 ? (officialPrice - 500000000) * 0.005 : 0
+
+    return {
+      acquisitionTax,
+      registrationTax,
+      educationTax,
+      propertyTax,
+      comprehensiveTax,
+    }
+  }
+
+  const handleConstructionChange = (field: keyof ConstructionData, value: string | number | boolean) => {
+    setConstructionData((prev) => {
+      const newData = {
+        ...prev,
+        [field]:
+          typeof value === "string" &&
+          field !== "isSan" &&
+          field !== "buildingScale" &&
+          field !== "buildingStructure" &&
+          field !== "zoning" &&
+          field !== "mainUse" &&
+          field !== "sido" &&
+          field !== "sigungu" &&
+          field !== "eupmyeon" &&
+          field !== "dong" &&
+          field !== "jibun" &&
+          field !== "bunji" &&
+          field !== "projectName" &&
+          field !== "buildingCoverageRatio" && // Added missing fields
+          field !== "floorAreaRatio" &&
+          field !== "floors" &&
+          field !== "totalFloorArea"
+            ? Number.parseFloat(value) || 0
+            : value,
+      }
+
+      if (field === "sido") {
+        newData.sigungu = ""
+        newData.eupmyeon = ""
+        newData.dong = ""
+      } else if (field === "sigungu") {
+        newData.eupmyeon = ""
+        newData.dong = ""
+      }
+
+      // Recalculate taxes if landPurchaseCost or officialLandPrice changes
+      if (field === "landPurchaseCost" || field.startsWith("officialLandPrice")) {
+        const latestOfficialPrice =
+          newData.officialLandPrice2025 ||
+          newData.officialLandPrice2024 ||
+          newData.officialLandPrice2023 ||
+          newData.officialLandPrice2022 ||
+          0
+        const landPriceValue = newData.landPurchaseCost
+
+        if (latestOfficialPrice > 0 && landPriceValue > 0) {
+          const taxes = calculateTaxesFromOfficialPrice(latestOfficialPrice, landPriceValue)
+          newData.acquisitionTax = taxes.acquisitionTax
+          newData.registrationTax = taxes.registrationTax
+          newData.localEducationTax = taxes.educationTax
+          newData.propertyTax = taxes.propertyTax
+          newData.comprehensiveRealEstateTax = taxes.comprehensiveTax
+        }
+      }
+
+      return newData
+    })
+  }
+
+  // Handlers for area and ratio calculations
+  const handleLandAreaChange = (value: string) => {
+    const landArea = Number.parseFloat(value) || 0
+    let buildingCoverageRatio = 0
+    if (landArea > 0) {
+      buildingCoverageRatio = (constructionData.buildingArea / landArea) * 100
+    }
+    setConstructionData((prev) => ({
+      ...prev,
+      landArea,
+      buildingCoverageRatio,
+    }))
+  }
+
+  const handleBuildingAreaChange = (value: string) => {
+    const buildingArea = Number.parseFloat(value) || 0
+    let buildingCoverageRatio = 0
+    if (constructionData.landArea > 0) {
+      buildingCoverageRatio = (buildingArea / constructionData.landArea) * 100
+    }
+    setConstructionData((prev) => ({
+      ...prev,
+      buildingArea,
+      buildingCoverageRatio,
+    }))
+  }
+
+  const handleAboveGroundAreaChange = (value: string) => {
+    const aboveGroundArea = Number.parseFloat(value) || 0
+    const totalFloorArea = aboveGroundArea + constructionData.undergroundArea
+    let floorAreaRatio = 0
+    if (constructionData.landArea > 0) {
+      floorAreaRatio = (totalFloorArea / constructionData.landArea) * 100
+    }
+    setConstructionData((prev) => ({
+      ...prev,
+      aboveGroundArea,
+      totalFloorArea,
+      floorAreaRatio,
+    }))
+  }
+
+  const handleUndergroundAreaChange = (value: string) => {
+    const undergroundArea = Number.parseFloat(value) || 0
+    const totalFloorArea = constructionData.aboveGroundArea + undergroundArea
+    let floorAreaRatio = 0
+    if (constructionData.landArea > 0) {
+      floorAreaRatio = (totalFloorArea / constructionData.landArea) * 100
+    }
+    setConstructionData((prev) => ({
+      ...prev,
+      undergroundArea,
+      totalFloorArea,
+      floorAreaRatio,
+    }))
+  }
+
+  const handleFloorsChange = (value: string) => {
+    const floors = Number.parseInt(value) || 0
+    setConstructionData((prev) => ({
+      ...prev,
+      floors,
+    }))
+  }
+
+  const calculateCapRate = () => {
+    const effectiveRentalIncome = capRateData.annualRentalIncome * (1 - capRateData.vacancyRate / 100)
+    const totalOperatingCosts =
+      capRateData.managementCost + capRateData.repairCost + capRateData.insuranceCost + capRateData.otherOperatingCosts
+    const noi = effectiveRentalIncome - totalOperatingCosts
+    const capRate = capRateData.propertyValue > 0 ? (noi / capRateData.propertyValue) * 100 : 0
+    const grossYield =
+      capRateData.propertyValue > 0 ? (capRateData.annualRentalIncome / capRateData.propertyValue) * 100 : 0
+
+    setCapRateResults({
+      effectiveRentalIncome,
+      totalOperatingCosts,
+      noi,
+      capRate,
+      grossYield,
+    })
+  }
+
+  const updateApartmentWithPriceCalc = (id: string, field: keyof ApartmentUnit, value: any) => {
+    setSalesData((prev) => ({
+      ...prev,
+      apartments: prev.apartments.map((apt) => {
+        if (apt.id !== id) return apt
+
+        const updated = {
+          ...apt,
+          [field]: typeof value === "boolean" ? value : Number.parseFloat(value) || value,
+        }
+
+        if (field === "pricePerPyeong" && updated.salesArea > 0) {
+          const salesAreaPyeong = sqmToPyeong(updated.salesArea)
+          updated.pricePerUnit = updated.pricePerPyeong * salesAreaPyeong
+        }
+
+        if (field === "pricePerUnit" && updated.salesArea > 0) {
+          const salesAreaPyeong = sqmToPyeong(updated.salesArea)
+          updated.pricePerPyeong = salesAreaPyeong > 0 ? updated.pricePerUnit / salesAreaPyeong : 0
+        }
+
+        return updated
+      }),
+    }))
+  }
+
+  const updateCommercialWithPriceCalc = (id: string, field: keyof CommercialUnit, value: any) => {
+    setSalesData((prev) => ({
+      ...prev,
+      commercials: prev.commercials.map((com) => {
+        if (com.id !== id) return com
+
+        const updated = {
+          ...com,
+          [field]: Number.parseFloat(value) || value,
+        }
+
+        const totalArea = updated.exclusiveArea + updated.commonArea
+
+        if (field === "pricePerPyeong" && totalArea > 0) {
+          const totalAreaPyeong = sqmToPyeong(totalArea)
+          updated.price = updated.pricePerPyeong * totalAreaPyeong
+        }
+
+        if (field === "price" && totalArea > 0) {
+          const totalAreaPyeong = sqmToPyeong(totalArea)
+          updated.pricePerPyeong = totalAreaPyeong > 0 ? updated.price / totalAreaPyeong : 0
+        }
+
+        if ((field === "exclusiveArea" || field === "commonArea") && updated.pricePerPyeong > 0) {
+          const totalAreaPyeong = sqmToPyeong(totalArea)
+          updated.price = updated.pricePerPyeong * totalAreaPyeong
+        }
+
+        return updated
+      }),
+    }))
+  }
+
+  const updateOfficetelWithPriceCalc = (id: string, field: keyof OfficetelUnit, value: any) => {
+    setSalesData((prev) => ({
+      ...prev,
+      officetels: prev.officetels.map((off) => {
+        if (off.id !== id) return off
+
+        const updated = {
+          ...off,
+          [field]: Number.parseFloat(value) || value,
+        }
+
+        if (field === "pricePerPyeong" && updated.contractArea > 0) {
+          const contractAreaPyeong = sqmToPyeong(updated.contractArea)
+          updated.pricePerUnit = updated.pricePerPyeong * contractAreaPyeong
+        }
+
+        if (field === "pricePerUnit" && updated.contractArea > 0) {
+          const contractAreaPyeong = sqmToPyeong(updated.contractArea)
+          updated.pricePerPyeong = contractAreaPyeong > 0 ? updated.pricePerUnit / contractAreaPyeong : 0
+        }
+
+        return updated
+      }),
+    }))
+  }
+
+  const updateResidenceWithPriceCalc = (id: string, field: keyof ResidenceUnit, value: any) => {
+    setSalesData((prev) => ({
+      ...prev,
+      residences: prev.residences.map((res) => {
+        if (res.id !== id) return res
+
+        const updated = {
+          ...res,
+          [field]: Number.parseFloat(value) || value,
+        }
+
+        if (field === "pricePerPyeong" && updated.contractArea > 0) {
+          const contractAreaPyeong = sqmToPyeong(updated.contractArea)
+          updated.pricePerUnit = updated.pricePerPyeong * contractAreaPyeong
+        }
+
+        if (field === "pricePerUnit" && updated.contractArea > 0) {
+          const contractAreaPyeong = sqmToPyeong(updated.contractArea)
+          updated.pricePerPyeong = contractAreaPyeong > 0 ? updated.pricePerUnit / contractAreaPyeong : 0
+        }
+
+        return updated
+      }),
+    }))
+  }
+
+  const addApartment = () => {
+    setSalesData((prev) => ({
+      ...prev,
+      apartments: [
+        ...prev.apartments,
+        {
+          id: Date.now().toString(),
+          typeName: "",
+          exclusiveArea: 0,
+          salesArea: 0,
+          units: 0,
+          pricePerUnit: 0,
+          pricePerPyeong: 0,
+          balconyExpansion: false,
+        },
+      ],
+    }))
+  }
+
+  const removeApartment = (id: string) => {
+    setSalesData((prev) => ({
+      ...prev,
+      apartments: prev.apartments.filter((apt) => apt.id !== id),
+    }))
+  }
+
+  const addCommercial = () => {
+    setSalesData((prev) => ({
+      ...prev,
+      commercials: [
+        ...prev.commercials,
+        {
+          id: Date.now().toString(),
+          location: "",
+          exclusiveArea: 0,
+          commonArea: 0,
+          price: 0,
+          pricePerPyeong: 0,
+        },
+      ],
+    }))
+  }
+
+  const removeCommercial = (id: string) => {
+    setSalesData((prev) => ({
+      ...prev,
+      commercials: prev.commercials.filter((com) => com.id !== id),
+    }))
+  }
+
+  const addOfficetel = () => {
+    setSalesData((prev) => ({
+      ...prev,
+      officetels: [
+        ...prev.officetels,
+        {
+          id: Date.now().toString(),
+          typeName: "",
+          exclusiveArea: 0,
+          contractArea: 0,
+          units: 0,
+          pricePerUnit: 0,
+          pricePerPyeong: 0,
+        },
+      ],
+    }))
+  }
+
+  const removeOfficetel = (id: string) => {
+    setSalesData((prev) => ({
+      ...prev,
+      officetels: prev.officetels.filter((off) => off.id !== id),
+    }))
+  }
+
+  const addResidence = () => {
+    setSalesData((prev) => ({
+      ...prev,
+      residences: [
+        ...prev.residences,
+        {
+          id: Date.now().toString(),
+          typeName: "",
+          exclusiveArea: 0,
+          contractArea: 0,
+          units: 0,
+          pricePerUnit: 0,
+          pricePerPyeong: 0,
+        },
+      ],
+    }))
+  }
+
+  const removeResidence = (id: string) => {
+    setSalesData((prev) => ({
+      ...prev,
+      residences: prev.residences.filter((res) => res.id !== id),
+    }))
+  }
+
+  const calculateTotalSalesRevenue = () => {
+    const apartmentRevenue = salesData.apartments.reduce((sum, apt) => sum + apt.pricePerUnit * apt.units, 0)
+    const commercialRevenue = salesData.commercials.reduce((sum, com) => sum + com.price, 0)
+    const officetelRevenue = salesData.officetels.reduce((sum, off) => sum + off.pricePerUnit * off.units, 0)
+    const residenceRevenue = salesData.residences.reduce((sum, res) => sum + res.pricePerUnit * res.units, 0)
+
+    return apartmentRevenue + commercialRevenue + officetelRevenue + residenceRevenue
+  }
+
+  const calculateAnalysis = () => {
+    const annualRent = formData.monthlyRent * 12
+    const annualMaintenance = formData.maintenanceCost * 12
+    const annualInterest = (formData.loanAmount * formData.interestRate) / 100
+    const totalAnnualCost = annualMaintenance + formData.propertyTax + annualInterest
+    const netIncome = annualRent - totalAnnualCost
+    const investment = formData.purchasePrice - formData.loanAmount
+    const roi = investment > 0 ? (netIncome / investment) * 100 : 0
+    const paybackPeriod = netIncome > 0 ? investment / netIncome : 0
+    const capRate = formData.purchasePrice > 0 ? (annualRent / formData.purchasePrice) * 100 : 0
+
+    setResults({
+      annualRent,
+      totalAnnualCost,
+      netIncome,
+      roi,
+      paybackPeriod,
+      capRate,
+      investment,
+    })
+  }
+
+  const calculateConstruction = () => {
+    const taxCosts =
+      constructionData.acquisitionTax +
+      constructionData.registrationTax +
+      constructionData.localEducationTax +
+      constructionData.otherTaxes
+
+    const totalCost =
+      constructionData.landPurchaseCost +
+      constructionData.designCost +
+      constructionData.constructionCost +
+      constructionData.supervisionCost +
+      constructionData.financingCost +
+      constructionData.otherCosts +
+      taxCosts
+
+    const loanInterest =
+      ((constructionData.loanAmount || 0) *
+        (constructionData.interestRate || 0) *
+        (constructionData.projectMonths || 0)) /
+      100 /
+      12
+
+    const totalInvestment = totalCost + loanInterest
+
+    const totalSalesRevenue = calculateTotalSalesRevenue()
+    const salePrice = totalSalesRevenue > 0 ? totalSalesRevenue : constructionData.expectedSalesPrice
+    const netProfit = salePrice - totalInvestment
+    const profitRate = totalInvestment > 0 ? (netProfit / totalInvestment) * 100 : 0
+    const costRatio = salePrice > 0 ? (totalInvestment / salePrice) * 100 : 0
+
+    setConstructionResults({
+      totalCost,
+      totalInvestment,
+      salePrice,
+      netProfit,
+      profitRate,
+      costRatio,
+      taxCosts,
+      loanInterest,
+      salesData,
+      totalSalesRevenue,
+    })
+  }
+
+  const availableSigungu = constructionData.sido ? SIGUNGU_DATA[constructionData.sido] || [] : []
+  const availableEupmyeon =
+    constructionData.sido && constructionData.sigungu
+      ? EUPMYEON_DATA[constructionData.sido]?.[constructionData.sigungu] || []
+      : []
+  const availableDong =
+    constructionData.sido && constructionData.sigungu
+      ? DONG_DATA[constructionData.sido]?.[constructionData.sigungu] || []
+      : []
+
+  return (
+    <div className="w-full max-w-6xl mx-auto p-6 space-y-6">
+      <Tabs defaultValue="construction" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="construction">신축사업 분석</TabsTrigger>
+          <TabsTrigger value="rental">임대수익 분석</TabsTrigger>
+          <TabsTrigger value="caprate">캡레이트 분석</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="construction" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>사업 정보</CardTitle>
+              <CardDescription>사업명, 사업 개요 및 주소 정보를 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* 사업명 */}
+              <div>
+                <Label htmlFor="projectName">사업명</Label>
+                <Input
+                  id="projectName"
+                  placeholder="예: 강남 아파트 신축사업"
+                  value={constructionData.projectName}
+                  onChange={(e) => handleConstructionChange("projectName", e.target.value)}
+                />
+              </div>
+
+              {/* 사업 개요 */}
+              <div className="space-y-4">
+                <h3 className="font-semibold text-lg">사업 개요</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="landArea">대지면적 (㎡)</Label>
+                    <Input
+                      id="landArea"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.landArea || ""}
+                      onChange={(e) => handleLandAreaChange(e.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {sqmToPyeong(constructionData.landArea).toFixed(2)}평
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="buildingArea">건축면적 (㎡)</Label>
+                    <Input
+                      id="buildingArea"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.buildingArea || ""}
+                      onChange={(e) => handleBuildingAreaChange(e.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {sqmToPyeong(constructionData.buildingArea).toFixed(2)}평
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="aboveGroundArea">지상 연면적 (㎡)</Label>
+                    <Input
+                      id="aboveGroundArea"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.aboveGroundArea || ""}
+                      onChange={(e) => handleAboveGroundAreaChange(e.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {sqmToPyeong(constructionData.aboveGroundArea).toFixed(2)}평
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="undergroundArea">지하 연면적 (㎡)</Label>
+                    <Input
+                      id="undergroundArea"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.undergroundArea || ""}
+                      onChange={(e) => handleUndergroundAreaChange(e.target.value)}
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {sqmToPyeong(constructionData.undergroundArea).toFixed(2)}평
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="totalFloorArea">총 연면적 (㎡)</Label>
+                    <Input
+                      id="totalFloorArea"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.totalFloorArea || ""}
+                      disabled
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {sqmToPyeong(constructionData.totalFloorArea).toFixed(2)}평
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="buildingCoverageRatio">건폐율 (%)</Label>
+                    <Input
+                      id="buildingCoverageRatio"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.buildingCoverageRatio || ""}
+                      onChange={(e) => handleConstructionChange("buildingCoverageRatio", e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="floorAreaRatio">용적률 (%)</Label>
+                    <Input
+                      id="floorAreaRatio"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.floorAreaRatio || ""}
+                      onChange={(e) => handleConstructionChange("floorAreaRatio", e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="floors">층수</Label>
+                    <Input
+                      id="floors"
+                      type="number"
+                      placeholder="0"
+                      value={constructionData.floors || ""}
+                      onChange={(e) => handleFloorsChange(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 주소 입력 */}
+              <div className="space-y-4">
+                <h3 className="font-semibold text-lg">주소 정보</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="sido">시/도</Label>
+                    <Select
+                      value={constructionData.sido}
+                      onValueChange={(value) => handleConstructionChange("sido", value)}
+                    >
+                      <SelectTrigger id="sido">
+                        <SelectValue placeholder="시/도 선택" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SIDO_LIST.map((sido) => (
+                          <SelectItem key={sido} value={sido}>
+                            {sido}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="sigungu">시/군/구</Label>
+                    <Select
+                      value={constructionData.sigungu}
+                      onValueChange={(value) => handleConstructionChange("sigungu", value)}
+                      disabled={!constructionData.sido}
+                    >
+                      <SelectTrigger id="sigungu">
+                        <SelectValue placeholder="시/군/구 선택" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {availableSigungu.map((sigungu) => (
+                          <SelectItem key={sigungu} value={sigungu}>
+                            {sigungu}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="eupmyeon">읍/면</Label>
+                    {availableEupmyeon.length > 0 ? (
+                      <Select
+                        value={constructionData.eupmyeon}
+                        onValueChange={(value) => handleConstructionChange("eupmyeon", value)}
+                        disabled={!constructionData.sigungu}
+                      >
+                        <SelectTrigger id="eupmyeon">
+                          <SelectValue placeholder="읍/면 선택 (선택사항)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableEupmyeon.map((eupmyeon) => (
+                            <SelectItem key={eupmyeon} value={eupmyeon}>
+                              {eupmyeon}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id="eupmyeon"
+                        placeholder="읍/면 직접 입력 (선택사항)"
+                        value={constructionData.eupmyeon}
+                        onChange={(e) => handleConstructionChange("eupmyeon", e.target.value)}
+                        disabled={!constructionData.sigungu}
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="dong">동</Label>
+                    {availableDong.length > 0 ? (
+                      <Select
+                        value={constructionData.dong}
+                        onValueChange={(value) => handleConstructionChange("dong", value)}
+                        disabled={!constructionData.sigungu}
+                      >
+                        <SelectTrigger id="dong">
+                          <SelectValue placeholder="동 선택" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableDong.map((dong) => (
+                            <SelectItem key={dong} value={dong}>
+                              {dong}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id="dong"
+                        placeholder="동 직접 입력"
+                        value={constructionData.dong}
+                        onChange={(e) => handleConstructionChange("dong", e.target.value)}
+                        disabled={!constructionData.sigungu}
+                      />
+                    )}
+                  </div>
+
+                  <div className="col-span-2">
+                    <div className="flex gap-4 items-end">
+                      <div className="flex items-center space-x-2">
+                        <Checkbox
+                          id="isSan"
+                          checked={constructionData.isSan}
+                          onCheckedChange={(checked) => handleConstructionChange("isSan", checked as boolean)}
+                        />
+                        <Label htmlFor="isSan" className="cursor-pointer">
+                          산
+                        </Label>
+                      </div>
+
+                      <div className="flex-1">
+                        <Label htmlFor="jibun">번지</Label>
+                        <Input
+                          id="jibun"
+                          placeholder="예: 123"
+                          value={constructionData.jibun}
+                          onChange={(e) => handleConstructionChange("jibun", e.target.value)}
+                        />
+                      </div>
+
+                      <div className="flex-1">
+                        <Label htmlFor="bunji">부대번지</Label>
+                        <Input
+                          id="bunji"
+                          placeholder="예: 45"
+                          value={constructionData.bunji}
+                          onChange={(e) => handleConstructionChange("bunji", e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>비용 정보 입력</CardTitle>
+              <CardDescription>프로젝트 비용을 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="landPurchaseCost">토지 매입비 (원)</Label>
+                  <Input
+                    id="landPurchaseCost"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.landPurchaseCost || ""}
+                    onChange={(e) => handleConstructionChange("landPurchaseCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="constructionCost">공사비 (원)</Label>
+                  <Input
+                    id="constructionCost"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.constructionCost || ""}
+                    onChange={(e) => handleConstructionChange("constructionCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="designCost">설계비 (원)</Label>
+                  <Input
+                    id="designCost"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.designCost || ""}
+                    onChange={(e) => handleConstructionChange("designCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="supervisionCost">감리비 (원)</Label>
+                  <Input
+                    id="supervisionCost"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.supervisionCost || ""}
+                    onChange={(e) => handleConstructionChange("supervisionCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="financingCost">금융비용 (원)</Label>
+                  <Input
+                    id="financingCost"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.financingCost || ""}
+                    onChange={(e) => handleConstructionChange("financingCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="otherCosts">기타비용 (원)</Label>
+                  <Input
+                    id="otherCosts"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.otherCosts || ""}
+                    onChange={(e) => handleConstructionChange("otherCosts", e.target.value)}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>제세공과금</CardTitle>
+              <CardDescription>공시지가 기반 자동 계산 (수동 수정 가능)</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="acquisitionTax">취득세 (원)</Label>
+                  <Input
+                    id="acquisitionTax"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.acquisitionTax || ""}
+                    onChange={(e) => handleConstructionChange("acquisitionTax", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">토지 매입비의 4.6%</p>
+                </div>
+
+                <div>
+                  <Label htmlFor="registrationTax">등록면허세 (원)</Label>
+                  <Input
+                    id="registrationTax"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.registrationTax || ""}
+                    onChange={(e) => handleConstructionChange("registrationTax", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">토지 매입비의 0.8%</p>
+                </div>
+
+                <div>
+                  <Label htmlFor="localEducationTax">지방교육세 (원)</Label>
+                  <Input
+                    id="localEducationTax"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.localEducationTax || ""}
+                    onChange={(e) => handleConstructionChange("localEducationTax", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">등록면허세의 20%</p>
+                </div>
+
+                <div>
+                  <Label htmlFor="otherTaxes">기타 (원)</Label>
+                  <Input
+                    id="otherTaxes"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.otherTaxes || ""}
+                    onChange={(e) => handleConstructionChange("otherTaxes", e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-4 border-t">
+                <div className="flex justify-between items-center text-lg font-semibold">
+                  <span>제세공과금 합계</span>
+                  <span>
+                    {(
+                      constructionData.acquisitionTax +
+                      constructionData.registrationTax +
+                      constructionData.localEducationTax +
+                      constructionData.otherTaxes
+                    ).toLocaleString()}
+                    원
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-4 border-t">
+                <h4 className="font-medium">연간 세금 (참고)</h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">재산세 (연)</span>
+                    <span>{constructionData.propertyTax.toLocaleString()}원</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">종부세 (연)</span>
+                    <span>{constructionData.comprehensiveRealEstateTax.toLocaleString()}원</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>대출 정보</CardTitle>
+              <CardDescription>프로젝트 파이낸싱 정보를 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <Label htmlFor="loanAmount">대출금액 (원)</Label>
+                  <Input
+                    id="loanAmount"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.loanAmount || ""}
+                    onChange={(e) => handleConstructionChange("loanAmount", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="interestRate">연이자율 (%)</Label>
+                  <Input
+                    id="interestRate"
+                    type="number"
+                    step="0.1"
+                    placeholder="0"
+                    value={constructionData.interestRate || ""}
+                    onChange={(e) => handleConstructionChange("interestRate", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="projectMonths">사업기간 (개월)</Label>
+                  <Input
+                    id="projectMonths"
+                    type="number"
+                    placeholder="0"
+                    value={constructionData.projectMonths || ""}
+                    onChange={(e) => handleConstructionChange("projectMonths", e.target.value)}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>분양 정보</CardTitle>
+              <CardDescription>분양 예정 유닛 정보를 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Apartments */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold">공동주택 (아파트)</h3>
+                  <Button onClick={addApartment} size="sm" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    타입 추가
+                  </Button>
+                </div>
+
+                {salesData.apartments.map((apt) => (
+                  <Card key={apt.id} className="p-4">
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-start">
+                        <div className="grid grid-cols-3 gap-4 flex-1">
+                          <div>
+                            <Label>타입명</Label>
+                            <Input
+                              placeholder="예: 84A"
+                              value={apt.typeName}
+                              onChange={(e) => updateApartmentWithPriceCalc(apt.id, "typeName", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>전용면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={apt.exclusiveArea || ""}
+                              onChange={(e) => updateApartmentWithPriceCalc(apt.id, "exclusiveArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(apt.exclusiveArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>분양면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={apt.salesArea || ""}
+                              onChange={(e) => updateApartmentWithPriceCalc(apt.id, "salesArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(apt.salesArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>세대수</Label>
+                            <Input
+                              type="number"
+                              value={apt.units || ""}
+                              onChange={(e) => updateApartmentWithPriceCalc(apt.id, "units", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>평당분양가 (원/평)</Label>
+                            <Input
+                              type="number"
+                              value={apt.pricePerPyeong || ""}
+                              onChange={(e) => updateApartmentWithPriceCalc(apt.id, "pricePerPyeong", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>세대당 분양가 (원)</Label>
+                            <Input
+                              type="number"
+                              value={apt.pricePerUnit || ""}
+                              onChange={(e) => updateApartmentWithPriceCalc(apt.id, "pricePerUnit", e.target.value)}
+                            />
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`balcony-${apt.id}`}
+                              checked={apt.balconyExpansion}
+                              onCheckedChange={(checked) =>
+                                updateApartmentWithPriceCalc(apt.id, "balconyExpansion", checked)
+                              }
+                            />
+                            <Label htmlFor={`balcony-${apt.id}`}>발코니확장</Label>
+                          </div>
+                        </div>
+                        <Button onClick={() => removeApartment(apt.id)} size="icon" variant="ghost" className="ml-2">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Commercial */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold">근린생활시설</h3>
+                  <Button onClick={addCommercial} size="sm" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    호실 추가
+                  </Button>
+                </div>
+
+                {salesData.commercials.map((com) => (
+                  <Card key={com.id} className="p-4">
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-start">
+                        <div className="grid grid-cols-3 gap-4 flex-1">
+                          <div>
+                            <Label>층/호수</Label>
+                            <Input
+                              placeholder="예: 1층 101호"
+                              value={com.location}
+                              onChange={(e) => updateCommercialWithPriceCalc(com.id, "location", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>전용면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={com.exclusiveArea || ""}
+                              onChange={(e) => updateCommercialWithPriceCalc(com.id, "exclusiveArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(com.exclusiveArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>공용면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={com.commonArea || ""}
+                              onChange={(e) => updateCommercialWithPriceCalc(com.id, "commonArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(com.commonArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>평당분양가 (원/평)</Label>
+                            <Input
+                              type="number"
+                              value={com.pricePerPyeong || ""}
+                              onChange={(e) => updateCommercialWithPriceCalc(com.id, "pricePerPyeong", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>분양가 (원)</Label>
+                            <Input
+                              type="number"
+                              value={com.price || ""}
+                              onChange={(e) => updateCommercialWithPriceCalc(com.id, "price", e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <Button onClick={() => removeCommercial(com.id)} size="icon" variant="ghost" className="ml-2">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Officetel */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold">오피스텔</h3>
+                  <Button onClick={addOfficetel} size="sm" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    타입 추가
+                  </Button>
+                </div>
+
+                {salesData.officetels.map((off) => (
+                  <Card key={off.id} className="p-4">
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-start">
+                        <div className="grid grid-cols-3 gap-4 flex-1">
+                          <div>
+                            <Label>타입명</Label>
+                            <Input
+                              placeholder="예: 30A"
+                              value={off.typeName}
+                              onChange={(e) => updateOfficetelWithPriceCalc(off.id, "typeName", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>전용면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={off.exclusiveArea || ""}
+                              onChange={(e) => updateOfficetelWithPriceCalc(off.id, "exclusiveArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(off.exclusiveArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>계약면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={off.contractArea || ""}
+                              onChange={(e) => updateOfficetelWithPriceCalc(off.id, "contractArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(off.contractArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>세대수</Label>
+                            <Input
+                              type="number"
+                              value={off.units || ""}
+                              onChange={(e) => updateOfficetelWithPriceCalc(off.id, "units", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>평당분양가 (원/평)</Label>
+                            <Input
+                              type="number"
+                              value={off.pricePerPyeong || ""}
+                              onChange={(e) => updateOfficetelWithPriceCalc(off.id, "pricePerPyeong", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>세대당 분양가 (원)</Label>
+                            <Input
+                              type="number"
+                              value={off.pricePerUnit || ""}
+                              onChange={(e) => updateOfficetelWithPriceCalc(off.id, "pricePerUnit", e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <Button onClick={() => removeOfficetel(off.id)} size="icon" variant="ghost" className="ml-2">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              {/* Residence Hotel */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold">생활형숙박시설</h3>
+                  <Button onClick={addResidence} size="sm" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    타입 추가
+                  </Button>
+                </div>
+
+                {salesData.residences.map((res) => (
+                  <Card key={res.id} className="p-4">
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-start">
+                        <div className="grid grid-cols-3 gap-4 flex-1">
+                          <div>
+                            <Label>타입명</Label>
+                            <Input
+                              placeholder="예: 25A"
+                              value={res.typeName}
+                              onChange={(e) => updateResidenceWithPriceCalc(res.id, "typeName", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>전용면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={res.exclusiveArea || ""}
+                              onChange={(e) => updateResidenceWithPriceCalc(res.id, "exclusiveArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(res.exclusiveArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>계약면적 (㎡)</Label>
+                            <Input
+                              type="number"
+                              value={res.contractArea || ""}
+                              onChange={(e) => updateResidenceWithPriceCalc(res.id, "contractArea", e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {sqmToPyeong(res.contractArea).toFixed(2)}평
+                            </p>
+                          </div>
+                          <div>
+                            <Label>세대수</Label>
+                            <Input
+                              type="number"
+                              value={res.units || ""}
+                              onChange={(e) => updateResidenceWithPriceCalc(res.id, "units", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>평당분양가 (원/평)</Label>
+                            <Input
+                              type="number"
+                              value={res.pricePerPyeong || ""}
+                              onChange={(e) => updateResidenceWithPriceCalc(res.id, "pricePerPyeong", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <Label>세대당 분양가 (원)</Label>
+                            <Input
+                              type="number"
+                              value={res.pricePerUnit || ""}
+                              onChange={(e) => updateResidenceWithPriceCalc(res.id, "pricePerUnit", e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <Button onClick={() => removeResidence(res.id)} size="icon" variant="ghost" className="ml-2">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t">
+                <div className="flex justify-between items-center text-lg font-semibold">
+                  <span>총 분양 수익</span>
+                  <span>{calculateTotalSalesRevenue().toLocaleString()}원</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>예상 분양가/매각가</CardTitle>
+              <CardDescription>분양 정보가 없는 경우 직접 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label htmlFor="expectedSalesPrice">예상 분양가/매각가 (원)</Label>
+                <Input
+                  id="expectedSalesPrice"
+                  type="number"
+                  placeholder="0"
+                  value={constructionData.expectedSalesPrice || ""}
+                  onChange={(e) => handleConstructionChange("expectedSalesPrice", e.target.value)}
+                  disabled={calculateTotalSalesRevenue() > 0}
+                />
+                {calculateTotalSalesRevenue() > 0 && (
+                  <p className="text-sm text-muted-foreground mt-2">분양 정보가 입력되어 자동 계산됩니다</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Button onClick={calculateConstruction} className="w-full" size="lg">
+            분석 결과 보기
+          </Button>
+
+          {constructionResults && <ConstructionResults results={constructionResults} />}
+        </TabsContent>
+
+        <TabsContent value="rental" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>부동산 정보 입력</CardTitle>
+              <CardDescription>임대 수익 분석을 위한 기본 정보를 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label htmlFor="purchasePrice">매입가 (원)</Label>
+                <Input
+                  id="purchasePrice"
+                  type="number"
+                  placeholder="0"
+                  value={formData.purchasePrice || ""}
+                  onChange={(e) => handleInputChange("purchasePrice", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="monthlyRent">월 임대료 (원)</Label>
+                <Input
+                  id="monthlyRent"
+                  type="number"
+                  placeholder="0"
+                  value={formData.monthlyRent || ""}
+                  onChange={(e) => handleInputChange("monthlyRent", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="maintenanceCost">월 관리비 (원)</Label>
+                <Input
+                  id="maintenanceCost"
+                  type="number"
+                  placeholder="0"
+                  value={formData.maintenanceCost || ""}
+                  onChange={(e) => handleInputChange("maintenanceCost", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="propertyTax">연간 재산세 (원)</Label>
+                <Input
+                  id="propertyTax"
+                  type="number"
+                  placeholder="0"
+                  value={formData.propertyTax || ""}
+                  onChange={(e) => handleInputChange("propertyTax", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="loanAmount">대출금액 (원)</Label>
+                <Input
+                  id="loanAmount"
+                  type="number"
+                  placeholder="0"
+                  value={formData.loanAmount || ""}
+                  onChange={(e) => handleInputChange("loanAmount", e.target.value)}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="interestRate">연이자율 (%)</Label>
+                <Input
+                  id="interestRate"
+                  type="number"
+                  step="0.1"
+                  placeholder="0"
+                  value={formData.interestRate || ""}
+                  onChange={(e) => handleInputChange("interestRate", e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Button onClick={calculateAnalysis} className="w-full" size="lg">
+            분석 결과 보기
+          </Button>
+
+          {results && <AnalysisResults results={results} />}
+        </TabsContent>
+
+        <TabsContent value="caprate" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>캡레이트 분석</CardTitle>
+              <CardDescription>부동산의 수익성을 분석하기 위한 정보를 입력하세요</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label htmlFor="propertyValue">부동산 가치 (원)</Label>
+                <Input
+                  id="propertyValue"
+                  type="number"
+                  placeholder="0"
+                  value={capRateData.propertyValue || ""}
+                  onChange={(e) => handleCapRateChange("propertyValue", e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground mt-1">매입가 또는 현재 평가액</p>
+              </div>
+
+              <div>
+                <Label htmlFor="annualRentalIncome">연간 총 임대수익 (원)</Label>
+                <Input
+                  id="annualRentalIncome"
+                  type="number"
+                  placeholder="0"
+                  value={capRateData.annualRentalIncome || ""}
+                  onChange={(e) => handleCapRateChange("annualRentalIncome", e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground mt-1">월 임대료 × 12개월</p>
+              </div>
+
+              <div>
+                <Label htmlFor="vacancyRate">공실률 (%)</Label>
+                <Input
+                  id="vacancyRate"
+                  type="number"
+                  step="0.1"
+                  placeholder="0"
+                  value={capRateData.vacancyRate || ""}
+                  onChange={(e) => handleCapRateChange("vacancyRate", e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground mt-1">예상 공실률 (0-100)</p>
+              </div>
+
+              <div className="space-y-4 pt-4 border-t">
+                <h4 className="font-medium">연간 운영비용</h4>
+
+                <div>
+                  <Label htmlFor="managementCost">관리비 (원)</Label>
+                  <Input
+                    id="managementCost"
+                    type="number"
+                    placeholder="0"
+                    value={capRateData.managementCost || ""}
+                    onChange={(e) => handleCapRateChange("managementCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="repairCost">수선유지비 (원)</Label>
+                  <Input
+                    id="repairCost"
+                    type="number"
+                    placeholder="0"
+                    value={capRateData.repairCost || ""}
+                    onChange={(e) => handleCapRateChange("repairCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="insuranceCost">보험료 (원)</Label>
+                  <Input
+                    id="insuranceCost"
+                    type="number"
+                    placeholder="0"
+                    value={capRateData.insuranceCost || ""}
+                    onChange={(e) => handleCapRateChange("insuranceCost", e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="otherOperatingCosts">기타 운영비용 (원)</Label>
+                  <Input
+                    id="otherOperatingCosts"
+                    type="number"
+                    placeholder="0"
+                    value={capRateData.otherOperatingCosts || ""}
+                    onChange={(e) => handleCapRateChange("otherOperatingCosts", e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">재산세, 관리비 등</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Button onClick={calculateCapRate} className="w-full" size="lg">
+            캡레이트 분석 결과 보기
+          </Button>
+
+          {capRateResults && (
+            <Card>
+              <CardHeader>
+                <CardTitle>캡레이트 분석 결과</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">연간 총 임대수익</p>
+                    <p className="text-2xl font-bold">{capRateData.annualRentalIncome.toLocaleString()}원</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">실효 임대수익</p>
+                    <p className="text-2xl font-bold">{capRateResults.effectiveRentalIncome.toLocaleString()}원</p>
+                    <p className="text-xs text-muted-foreground">공실률 반영</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">연간 운영비용</p>
+                    <p className="text-2xl font-bold text-red-600">
+                      {capRateResults.totalOperatingCosts.toLocaleString()}원
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">순영업소득 (NOI)</p>
+                    <p className="text-2xl font-bold text-green-600">{capRateResults.noi.toLocaleString()}원</p>
+                  </div>
+                </div>
+
+                <div className="pt-6 border-t space-y-4">
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">캡레이트 (Cap Rate)</p>
+                    <p className="text-4xl font-bold text-primary">{capRateResults.capRate.toFixed(2)}%</p>
+                    <p className="text-sm text-muted-foreground">
+                      {capRateResults.capRate >= 8
+                        ? "매우 우수한 수익률"
+                        : capRateResults.capRate >= 6
+                          ? "우수한 수익률"
+                          : capRateResults.capRate >= 4
+                            ? "양호한 수익률"
+                            : "낮은 수익률"}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">총수익률 (Gross Yield)</p>
+                    <p className="text-2xl font-bold">{capRateResults.grossYield.toFixed(2)}%</p>
+                    <p className="text-xs text-muted-foreground">운영비용 미반영</p>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t">
+                  <h4 className="font-medium mb-2">캡레이트 해석</h4>
+                  <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                    <li>캡레이트가 높을수록 투자 수익성이 좋습니다</li>
+                    <li>일반적으로 4-8% 범위가 적정 수준입니다</li>
+                    <li>지역, 부동산 유형에 따라 적정 캡레이트가 다릅니다</li>
+                    <li>대출 이자는 포함되지 않은 순수 부동산 수익률입니다</li>
+                  </ul>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
+
